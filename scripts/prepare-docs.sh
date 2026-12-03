@@ -36,8 +36,8 @@
 #
 #   2. Repo sections  For each auto-discovered repo section (a top-level subfolder
 #                  with an index.md, assembled by clone-docs.sh from a repo's
-#                  README + docs/): truncates the README at its trailing
-#                  boilerplate (Changes/Note/License), inserts a "Source on
+#                  README + docs/): removes the README's boilerplate sections
+#                  (Changes/Note/License), inserts a "Source on
 #                  GitHub" link after the title so the page is never disconnected
 #                  from its repo, rewrites the README's docs/ and image links to
 #                  the relocated paths, and writes a _category_.json labelled
@@ -464,6 +464,36 @@ if [ -f "$CATEGORIES_FILE" ]; then
   done < "$CATEGORIES_FILE"
 fi
 
+# Remove the boilerplate sections of a README-derived landing page: each level-2
+# Changes/Changelog/Change Log/Note(s)/License heading together with its body,
+# up to the next level-1 or level-2 heading. The page is the README, and these
+# sections only point at the repo's CHANGELOG.md and LICENSE (files without a doc
+# page) and at the jEAP or JME umbrella repo, none of which belongs on the site.
+#
+# Only the section is removed, never the rest of the page: many READMEs carry
+# their boilerplate near the top, and cutting the page off there instead dropped
+# whole "Getting started" chapters and broke anchors pointing into them.
+#
+# A heading must start the line and its first word must be the boilerplate word,
+# so "## Licensing model" or "### License" stay. Lines inside fenced code blocks
+# are never taken for headings: a "# comment" in a shell snippet is not one.
+remove_readme_boilerplate() {  # <file>
+  perl -i -ne '
+    BEGIN {
+      $boilerplate = qr/^##\s+(?:[Cc]hangelog|[Cc]hange\s+[Ll]og|[Cc]hanges?|[Nn]otes?|[Ll]icen[sc]e)(?:\s.*)?$/;
+    }
+    if ($fence_len) {
+      # A fence closes with a run of the same character, at least as long.
+      $fence_len = 0 if /^ {0,3}(\Q$fence_char\E+)\s*$/ && length($1) >= $fence_len;
+    } elsif (/^ {0,3}(`{3,}|~{3,})/) {
+      ($fence_char, $fence_len) = (substr($1, 0, 1), length($1));
+    } elsif (/^##?(?:\s|$)/) {
+      $skip = /$boilerplate/;
+    }
+    print unless $skip;
+  ' "$1"
+}
+
 # ---------------------------------------------------------------------------
 # 2. Repo sections — process each auto-discovered repo folder (a top-level
 #    subfolder with an index.md that the order manifest did NOT claim). Folders
@@ -576,12 +606,8 @@ while IFS= read -r dir; do
 
   log "repo section: $repo (-> ${cat_folder:-<top level>}, position $pos)"
 
-  # 2a. Truncate the README-derived landing page at its trailing boilerplate.
-  #     Drops everything from the first Changes/Changelog/Note(s)/License heading
-  #     to end of file — removing the ./CHANGELOG.md and ./LICENSE links that
-  #     would otherwise break the build.
-  sed -i -E '/^##[[:space:]]+([Cc]hangelog|[Cc]hange[[:space:]]+[Ll]og|[Cc]hanges?|[Nn]otes?|[Ll]icen[sc]e)([[:space:]].*)?$/,$d' \
-    "$dir/index.md"
+  # 2a. Remove the README's boilerplate sections from the landing page.
+  remove_readme_boilerplate "$dir/index.md"
 
   # Add a "source on GitHub" link right after the H1 title (same rationale as
   # the JME repo sections below: a doc page should never be disconnected from
@@ -641,8 +667,7 @@ if [ -d "$DOCS_DEST/$JME_DIR" ]; then
 
     log "JME repo section: $repo (position $pos)"
 
-    sed -i -E '/^##[[:space:]]+([Cc]hangelog|[Cc]hange[[:space:]]+[Ll]og|[Cc]hanges?|[Nn]otes?|[Ll]icen[sc]e)([[:space:]].*)?$/,$d' \
-      "$dir/index.md"
+    remove_readme_boilerplate "$dir/index.md"
 
     # Add a "source on GitHub" link right after the H1 title so the example
     # is never disconnected from its repo (feedback: examples "hang in the

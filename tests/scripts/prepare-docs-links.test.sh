@@ -241,10 +241,11 @@ MD
 }
 
 # ---------------------------------------------------------------------------
-# Rule 2a — the README landing page is truncated at its trailing boilerplate,
-# whose ./CHANGELOG.md and ./LICENSE links have no doc page.
+# Rule 2a — the boilerplate sections of the README landing page are removed:
+# their ./CHANGELOG.md and ./LICENSE links have no doc page. Only those
+# sections go, the rest of the page stays.
 # ---------------------------------------------------------------------------
-test_readme_boilerplate_sections_are_truncated() {
+test_readme_boilerplate_sections_are_removed() {
   local heading
   for heading in 'Changelog' 'Change Log' 'Changes' 'Change' 'Note' 'Notes' 'License' 'Licence' 'Notes on releases'; do
     rm -rf "$DOCS_DEST"; mkdir -p "$DOCS_DEST"
@@ -260,12 +261,12 @@ MD
     run_prepare
     local index; index="$(section_dir demo)/index.md"
     assert_contains "$index" 'Kept content.' "content above '## $heading' must survive"
-    assert_not_contains "$index" "## $heading" "'## $heading' must be truncated"
+    assert_not_contains "$index" "## $heading" "'## $heading' must be removed"
     assert_not_contains "$index" 'CHANGELOG.md' "links below '## $heading' must be gone"
   done
 }
 
-test_truncation_only_matches_second_level_headings() {
+test_removal_only_matches_second_level_headings() {
   repo_section demo <<'MD'
 # Demo
 
@@ -288,6 +289,145 @@ MD
   assert_contains "$index" '## Licensing model' 'a longer word must not match'
   assert_contains "$index" '### License'        'only ## headings are boilerplate'
   assert_contains "$index" '## Getting started with Changes' 'the word must lead the heading'
+}
+
+test_content_after_a_boilerplate_section_is_kept() {
+  repo_section demo <<'MD'
+# Demo
+
+Intro.
+
+## Changes
+
+See [CHANGELOG.md](./CHANGELOG.md).
+
+## Prerequisites
+
+Java and Docker.
+
+## Getting started
+
+Start it.
+
+### Profiles
+
+Kept: a subsection of a kept section.
+
+## Note
+
+Part of [jEAP](https://github.com/jeap-admin-ch/jeap).
+
+## Attributions
+
+Kept: a section after the trailing boilerplate.
+
+## License
+
+[Apache License 2.0](./LICENSE)
+MD
+
+  run_prepare
+
+  local index; index="$(section_dir demo)/index.md"
+  assert_contains     "$index" 'Intro.'                  'content above the first boilerplate section must stay'
+  assert_contains     "$index" '## Prerequisites'        'a section after ## Changes must stay'
+  assert_contains     "$index" '## Getting started'      'a section after ## Changes must stay'
+  assert_contains     "$index" 'Kept: a subsection'      'a subsection of a kept section must stay'
+  assert_contains     "$index" '## Attributions'         'a section between ## Note and ## License must stay'
+  assert_not_contains "$index" '## Changes'              '## Changes must be removed'
+  assert_not_contains "$index" '## Note'                 '## Note must be removed'
+  assert_not_contains "$index" '## License'              '## License must be removed'
+  assert_not_contains "$index" 'CHANGELOG.md'            'the body of ## Changes must be removed'
+  assert_not_contains "$index" 'jeap-admin-ch/jeap'      'the body of ## Note must be removed'
+  assert_not_contains "$index" 'LICENSE'                 'the body of ## License must be removed'
+}
+
+test_a_boilerplate_section_ends_at_the_next_heading_of_level_one_or_two() {
+  repo_section demo <<'MD'
+# Demo
+
+## License
+
+Removed.
+
+### Third-party licenses
+
+Removed: a subsection of a removed section.
+
+# Appendix
+
+Kept: a level-1 heading ends the section.
+MD
+
+  run_prepare
+
+  local index; index="$(section_dir demo)/index.md"
+  assert_not_contains "$index" 'Removed'                 'a subsection of a boilerplate section goes with it'
+  assert_contains     "$index" '# Appendix'              'a level-1 heading ends the boilerplate section'
+  assert_contains     "$index" 'Kept: a level-1 heading' 'the content after it must stay'
+}
+
+test_lines_in_fenced_code_blocks_are_not_headings() {
+  repo_section demo <<'MD'
+# Demo
+
+## Getting started
+
+```bash
+## Note: kept, a comment in a shell snippet
+./mvnw install
+```
+
+Kept: after the first fence.
+
+## Changes
+
+~~~~
+## Usage
+~~~
+Removed: a shorter run of the fence character does not close the fence.
+~~~~
+
+Removed: still part of ## Changes.
+
+## Usage
+
+Kept.
+MD
+
+  run_prepare
+
+  local index; index="$(section_dir demo)/index.md"
+  assert_contains     "$index" '## Note: kept'           'a heading-like line in a code block must not start a section'
+  assert_contains     "$index" './mvnw install'          'the code block must stay whole'
+  assert_contains     "$index" 'Kept: after the first fence.'
+  assert_not_contains "$index" 'Removed'                 'a heading-like line in a code block must not end a section'
+  assert_contains     "$index" 'Kept.'                   'the next real heading ends the section'
+}
+
+test_boilerplate_sections_are_removed_from_jme_example_pages() {
+  repo_section jme-examples/jme-widget-example <<'MD'
+# JME Widget Example
+
+## Changes
+
+See [CHANGELOG.md](./CHANGELOG.md).
+
+## Getting started
+
+Kept.
+
+## License
+
+[Apache License 2.0](./LICENSE)
+MD
+
+  run_prepare
+
+  local index; index="$(section_dir jme-examples/jme-widget-example)/index.md"
+  assert_contains     "$index" '## Getting started'      'a section after ## Changes must stay on a JME page'
+  assert_not_contains "$index" '## Changes'              '## Changes must be removed from a JME page'
+  assert_not_contains "$index" '## License'              '## License must be removed from a JME page'
 }
 
 run_tests

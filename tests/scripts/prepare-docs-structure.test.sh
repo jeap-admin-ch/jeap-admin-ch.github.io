@@ -123,7 +123,7 @@ MD
   run_prepare
 
   local index; index="$(docs_dest)/using-jeap/index.md"
-  assert_contains "$index" '## License' 'curated sections must not get the README truncation'
+  assert_contains "$index" '## License' 'curated sections must keep their boilerplate sections'
   assert_json_field "$(docs_dest)/using-jeap/_category_.json" label 'Using Jeap'
 }
 
