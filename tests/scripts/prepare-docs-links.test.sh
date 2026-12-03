@@ -241,10 +241,10 @@ MD
 }
 
 # ---------------------------------------------------------------------------
-# Rule 2a — the README landing page is truncated at its trailing boilerplate,
+# Rule 2a — the README landing page has boilerplate sections removed,
 # whose ./CHANGELOG.md and ./LICENSE links have no doc page.
 # ---------------------------------------------------------------------------
-test_readme_boilerplate_sections_are_truncated() {
+test_readme_boilerplate_sections_are_removed() {
   local heading
   for heading in 'Changelog' 'Change Log' 'Changes' 'Change' 'Note' 'Notes' 'License' 'Licence' 'Notes on releases'; do
     rm -rf "$DOCS_DEST"; mkdir -p "$DOCS_DEST"
@@ -265,7 +265,7 @@ MD
   done
 }
 
-test_truncation_only_matches_second_level_headings() {
+test_boilerplate_only_matches_second_level_headings() {
   repo_section demo <<'MD'
 # Demo
 
@@ -288,6 +288,53 @@ MD
   assert_contains "$index" '## Licensing model' 'a longer word must not match'
   assert_contains "$index" '### License'        'only ## headings are boilerplate'
   assert_contains "$index" '## Getting started with Changes' 'the word must lead the heading'
+}
+
+test_readme_content_after_boilerplate_survives() {
+  local repo index
+  for repo in demo jme-examples/jme-deploymentlog-example; do
+    rm -rf "$DOCS_DEST"; mkdir -p "$DOCS_DEST"
+    repo_section "$repo" <<'MD'
+# Deployment log
+
+See [MCP server](#mcp-server).
+
+## Changes
+
+[changelog](./CHANGELOG.md)
+
+### Release history
+
+Removed nested boilerplate.
+
+## Prerequisites
+
+Install Java.
+
+## MCP server
+
+Connect an MCP client.
+
+```markdown
+## Notes
+Keep this example heading.
+```
+
+## License
+
+[license](./LICENSE)
+MD
+    run_prepare
+    index="$(section_dir "$repo")/index.md"
+    assert_link "$index" 'MCP server' '#mcp-server'
+    assert_contains "$index" '## MCP server' 'linked heading after Changes must survive'
+    assert_contains "$index" 'Install Java.' 'intermediate sections must survive'
+    assert_contains "$index" 'Connect an MCP client.' 'section body must survive'
+    assert_contains "$index" 'Keep this example heading.' 'fenced headings are not sections'
+    assert_not_contains "$index" 'Removed nested boilerplate.' 'nested boilerplate is removed'
+    assert_not_contains "$index" 'CHANGELOG.md' 'changelog section is removed'
+    assert_not_contains "$index" './LICENSE' 'license section is removed'
+  done
 }
 
 run_tests
