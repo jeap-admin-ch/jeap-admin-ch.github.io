@@ -36,8 +36,8 @@
 #
 #   2. Repo sections  For each auto-discovered repo section (a top-level subfolder
 #                  with an index.md, assembled by clone-docs.sh from a repo's
-#                  README + docs/): truncates the README at its trailing
-#                  boilerplate (Changes/Note/License), inserts a "Source on
+#                  README + docs/): removes README boilerplate sections
+#                  (Changes/Note/License), inserts a "Source on
 #                  GitHub" link after the title so the page is never disconnected
 #                  from its repo, rewrites the README's docs/ and image links to
 #                  the relocated paths, and writes a _category_.json labelled
@@ -542,6 +542,24 @@ s{\]\(([^)\s]+)((?:\s+[^)]*)?)\)}{"](" . rw($1) . $2 . ")"}ge;
   done < <(find "$section" -type f -name '*.md' -print0)
 }
 
+remove_readme_boilerplate() {
+  # Remove boilerplate sections from the README-derived landing page.
+  # Resume at the next H1/H2: Changes may precede useful documentation,
+  # including headings targeted by links earlier in the README. Ignore
+  # headings inside fenced code blocks and remove nested boilerplate too.
+  perl -i -ne '
+    if (defined $fence) {
+      undef $fence if /^ {0,3}\Q$fence\E{${fence_length},}[ \t]*\r?$/;
+    } elsif (/^ {0,3}(`{3,}|~{3,})/) {
+      $fence = substr($1, 0, 1);
+      $fence_length = length($1);
+    } elsif (/^#{1,2}[ \t]+/) {
+      $skip = /^##[ \t]+([Cc]hangelog|[Cc]hange[ \t]+[Ll]og|[Cc]hanges?|[Nn]otes?|[Ll]icen[sc]e)(\s.*)?$/;
+    }
+    print unless $skip;
+  ' "$1"
+}
+
 repo_pos=100
 MOVED_LINKS=""                        # "repo|docs/<new path>" entries for step 3b
 while IFS= read -r dir; do
@@ -576,12 +594,8 @@ while IFS= read -r dir; do
 
   log "repo section: $repo (-> ${cat_folder:-<top level>}, position $pos)"
 
-  # 2a. Truncate the README-derived landing page at its trailing boilerplate.
-  #     Drops everything from the first Changes/Changelog/Note(s)/License heading
-  #     to end of file — removing the ./CHANGELOG.md and ./LICENSE links that
-  #     would otherwise break the build.
-  sed -i -E '/^##[[:space:]]+([Cc]hangelog|[Cc]hange[[:space:]]+[Ll]og|[Cc]hanges?|[Nn]otes?|[Ll]icen[sc]e)([[:space:]].*)?$/,$d' \
-    "$dir/index.md"
+  # 2a. Remove README boilerplate, preserving subsequent documentation.
+  remove_readme_boilerplate "$dir/index.md"
 
   # Add a "source on GitHub" link right after the H1 title (same rationale as
   # the JME repo sections below: a doc page should never be disconnected from
@@ -641,8 +655,7 @@ if [ -d "$DOCS_DEST/$JME_DIR" ]; then
 
     log "JME repo section: $repo (position $pos)"
 
-    sed -i -E '/^##[[:space:]]+([Cc]hangelog|[Cc]hange[[:space:]]+[Ll]og|[Cc]hanges?|[Nn]otes?|[Ll]icen[sc]e)([[:space:]].*)?$/,$d' \
-      "$dir/index.md"
+    remove_readme_boilerplate "$dir/index.md"
 
     # Add a "source on GitHub" link right after the H1 title so the example
     # is never disconnected from its repo (feedback: examples "hang in the
