@@ -39,8 +39,9 @@ test_order_manifest_positions_files_and_folders() {
   local cat; cat="$(docs_dest)/building-blocks/_category_.json"
   assert_json_field "$cat" label    'App Building Blocks'
   assert_json_field "$cat" position 3
-  # Top-level categories render expanded.
-  assert_json_field "$cat" collapsed false
+  # Top-level categories start collapsed too, so the sidebar opens as a short
+  # list of chapters rather than the whole tree.
+  assert_json_field "$cat" collapsed true
 }
 
 test_order_manifest_ignores_comments_blanks_and_md_suffix() {
@@ -298,6 +299,7 @@ test_repo_sections_sort_after_the_curated_content() {
   assert_json_field "$(section_dir alpha-repo)/_category_.json" position 100
   assert_json_field "$(section_dir zeta-repo)/_category_.json"  position 110
   assert_json_field "$(section_dir alpha-repo)/_category_.json" label 'alpha-repo'
+  assert_json_field "$(section_dir alpha-repo)/_category_.json" collapsed true
 }
 
 test_repo_section_links_to_its_github_source() {
@@ -364,6 +366,8 @@ test_routing_lines_move_repo_sections_into_their_subcategory() {
   assert_dir "$bb/tooling/jeap-cli"                     'tool alias routes to tooling'
   assert_dir "$bb/spring-boot-starters/jeap-explicit-name" 'a folder name may be used directly'
   assert_no_file "$(section_dir jeap-audit)/index.md"   'the section must be moved, not copied'
+  assert_json_field "$bb/libraries/_category_.json"            collapsed true
+  assert_json_field "$bb/libraries/jeap-audit/_category_.json" collapsed true
 }
 
 test_unrouted_repos_fall_back_to_the_name_based_default() {
@@ -571,6 +575,7 @@ See [docs](docs/usage.md).'
   assert_contains "$(section_dir jme-examples)/index.md" 'jEAP Examples'
   assert_contains "$(section_dir jme-examples)/index.md" './jme-widget-example/'
   assert_json_field "$(section_dir jme-examples/jme-widget-example)/_category_.json" label 'jme-widget-example'
+  assert_json_field "$(section_dir jme-examples/jme-widget-example)/_category_.json" collapsed true
   assert_link "$(section_dir jme-examples/jme-widget-example)/index.md" docs './usage.md'
 }
 
