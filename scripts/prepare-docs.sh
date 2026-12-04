@@ -22,10 +22,12 @@
 #                  The same manifest works in any nested folder: a folder that
 #                  ships its own `_order` (e.g. concepts/<topic>/_order in the
 #                  umbrella, or docs/<sub>/_order in a repo) orders its direct
-#                  children the same way (step 2f). Nested categories start
-#                  collapsed and, unless the entry gives a `| Label`, carry no
-#                  label of their own, so Docusaurus keeps labelling them by
-#                  the title of their index.md.
+#                  children the same way (step 2f). Nested categories carry no
+#                  label of their own unless the entry gives a `| Label`, so
+#                  Docusaurus keeps labelling them by the title of their
+#                  index.md. Every category, top-level or nested, starts
+#                  collapsed: a sidebar that opens with all chapters expanded is
+#                  too long to scan.
 #
 #                  A "Getting started" page is pinned FIRST within its section,
 #                  tree-wide: any getting-started.md (or getting-started/ folder)
@@ -148,8 +150,8 @@ die()  { printf '\n\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 #    A nested folder's `_order` uses the same format and orders that folder's
 #    direct children only (an entry containing a path separator is rejected);
 #    it is applied in step 2f, once the tree has its final shape. Differences
-#    to the root manifest: categories start collapsed, and a folder entry
-#    without `| Label` gets no label (Docusaurus then uses the index.md title).
+#    to the root manifest: a folder entry without `| Label` gets no label
+#    (Docusaurus then uses the index.md title).
 # ---------------------------------------------------------------------------
 
 # Prepend sidebar_position front matter to a top-level page. No-op if the file
@@ -199,12 +201,12 @@ force_position() {  # <relative-file> <position>
 # Write a folder's _category_.json (label + position). index.md inside the
 # folder stays the category landing page (no "link" key — index convention).
 # An empty <label> omits the key, so Docusaurus falls back to the title of the
-# folder's index.md. The optional <collapsed> arg (default "true") sets whether
-# the category starts collapsed in the sidebar; top-level categories pass
-# "false" so they render expanded initially.
-write_category() {  # <dir> <label> <position> [collapsed]
-  local dir="$1" label="$2" pos="$3" collapsed="${4:-true}" encoded=""
-  log "ordering: category $(basename "$dir") -> position $pos (label: ${label:-<from index.md>}, collapsed: $collapsed)"
+# folder's index.md. Every category starts collapsed in the sidebar (see the
+# "Ordering" note at the top); the theme's autoCollapseCategories then keeps at
+# most one category per level open while the reader navigates.
+write_category() {  # <dir> <label> <position>
+  local dir="$1" label="$2" pos="$3" encoded=""
+  log "ordering: category $(basename "$dir") -> position $pos (label: ${label:-<from index.md>})"
   if [ -n "$label" ]; then
     # The label is a free-text manifest entry: encode it as a JSON string (core
     # Perl module) so quotes, backslashes and control characters stay valid.
@@ -215,7 +217,7 @@ write_category() {  # <dir> <label> <position> [collapsed]
   {
     printf '{\n'
     [ -z "$encoded" ] || printf '  "label": %s,\n' "$encoded"
-    printf '  "position": %s,\n  "collapsed": %s\n}\n' "$pos" "$collapsed"
+    printf '  "position": %s,\n  "collapsed": true\n}\n' "$pos"
   } > "$dir/_category_.json"
 }
 
@@ -226,9 +228,8 @@ label_from_name() {  # <name>
 
 # Apply one folder's `_order` manifest to that folder's direct children (see the
 # banner above for the format). <scope> is "root" for the umbrella's top-level
-# manifest (categories expanded, default labels derived from the name, folders
-# recorded in MANIFEST_DIRS) or "nested" for any other folder (categories
-# collapsed, no label unless given). Sets ORDER_LAST_POS to the number of
+# manifest (default labels derived from the name, folders recorded in
+# MANIFEST_DIRS) or "nested" for any other folder (no label unless given). Sets ORDER_LAST_POS to the number of
 # positions consumed, so the caller can place further entries after them.
 apply_order_manifest() {  # <dir> <scope>
   local dir="$1" scope="$2" manifest="$1/_order"
@@ -257,12 +258,9 @@ apply_order_manifest() {  # <dir> <scope>
     if [ -d "$dir/$name" ]; then
       if [ "$scope" = root ]; then
         [ -n "$label" ] || label="$(label_from_name "$name")"
-        # Top-level categories render expanded by default (collapsed: false).
-        write_category "$dir/$name" "$label" "$pos" false
         MANIFEST_DIRS="$MANIFEST_DIRS $name"
-      else
-        write_category "$dir/$name" "$label" "$pos" true
       fi
+      write_category "$dir/$name" "$label" "$pos"
     elif [ -f "$dir/$name.md" ]; then
       set_position "${rel:+$rel/}$name.md" "$pos"
     else
@@ -295,14 +293,12 @@ pos=$ORDER_LAST_POS
 #     each linking both to its doc page and to its GitHub repository. Labelled
 #     "jEAP Examples" (not "JME") to match the rest of the sidebar's "jEAP *"
 #     naming; the JME acronym is an internal detail, not user-facing. Starts
-#     COLLAPSED (unlike other top-level categories): it has many more entries
-#     than any other sidebar section, and expanding it by default made the
-#     sidebar unreadable on first load.
+#     collapsed, like every category.
 # ---------------------------------------------------------------------------
 if [ -d "$DOCS_DEST/$JME_DIR" ]; then
   log "JME: labelling section $JME_DIR and generating its landing page"
   jme_pos=$((pos + 1))
-  write_category "$DOCS_DEST/$JME_DIR" "jEAP Examples" "$jme_pos" true
+  write_category "$DOCS_DEST/$JME_DIR" "jEAP Examples" "$jme_pos"
   MANIFEST_DIRS="$MANIFEST_DIRS $JME_DIR"
 
   # Optional grouping manifest shipped by the jme umbrella repo (docs/_examples,
@@ -633,7 +629,8 @@ while IFS= read -r dir; do
   cat > "$dir/_category_.json" <<JSON
 {
   "label": "$repo",
-  "position": $pos
+  "position": $pos,
+  "collapsed": true
 }
 JSON
 done < <(printf '%s\n' "$DOCS_DEST"/*/ | LC_ALL=C sort)
@@ -677,7 +674,8 @@ if [ -d "$DOCS_DEST/$JME_DIR" ]; then
     cat > "$dir/_category_.json" <<JSON
 {
   "label": "$repo",
-  "position": $pos
+  "position": $pos,
+  "collapsed": true
 }
 JSON
   done < <(printf '%s\n' "$DOCS_DEST/$JME_DIR"/*/ | LC_ALL=C sort)

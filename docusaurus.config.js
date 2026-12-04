@@ -80,6 +80,11 @@ const config = {
       /** @type {import('@docusaurus/preset-classic').Options} */
       ({
         docs: {
+          // Categories without a _category_.json (sub-folders of a repo's docs/)
+          // start collapsed like the ones prepare-docs.sh writes, so the
+          // sidebar opens as a short list of chapters. This is the Docusaurus
+          // default, spelled out because the sidebar design relies on it.
+          sidebarCollapsed: true,
           sidebarItemsGenerator: async function ({defaultSidebarItemsGenerator, ...args}) {
             return defaultSidebarItemsGenerator(args);
           },
@@ -110,6 +115,13 @@ const config = {
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
+      docs: {
+        sidebar: {
+          // Opening a category closes its open siblings, so at most one
+          // chapter per level is expanded and the sidebar stays short.
+          autoCollapseCategories: true,
+        },
+      },
       navbar: {
         title: 'jEAP',
         logo: {
