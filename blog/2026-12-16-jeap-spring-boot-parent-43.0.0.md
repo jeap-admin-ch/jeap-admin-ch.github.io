@@ -21,10 +21,10 @@ New version [`43.0.0`](https://github.com/jeap-admin-ch/jeap-spring-boot-parent/
 - Message types whose producer contract declares an `encryptionKeyId` are now signed and encrypted with jeap-crypto when they are
   put into the outbox. Previously they were stored and sent in plain text (Confluent) or could not be enqueued (Glue,
   `NullPointerException`). The signature and encryption headers are stored in `deferred_message_header` and sent unchanged by the
-  relay. See [Encryption and signing](docs/encryption-and-signing.md).
+  relay. See [Encryption and signing](https://github.com/jeap-admin-ch/jeap-messaging-outbox/blob/main/docs/encryption-and-signing.md).
 - update jeap-messaging from 19.51.0 to 19.52.0.
 - **Breaking:** The table `deferred_message_header` is now part of the outbox schema and required in every service, see
-  [Database](docs/database.md#header-storage). Create it with a migration before you update. The application fails to start if the
+  [Database](https://github.com/jeap-admin-ch/jeap-messaging-outbox/blob/main/docs/database.md#header-storage). Create it with a migration before you update. The application fails to start if the
   table cannot be read. The property `jeap.messaging.transactional-outbox.headers-enabled` was removed, header storage is
   always on. The built-in header repository builds its own `JdbcTemplate` from the primary `DataSource`. Services that create their
   schema with `spring.jpa.hibernate.ddl-auto` (for example in tests) need a script for this table, because it has no JPA entity.
@@ -35,12 +35,12 @@ New version [`43.0.0`](https://github.com/jeap-admin-ch/jeap-spring-boot-parent/
   `isEncryptionRequired` and, if it returns `true`, override `serializeMessage(message, topic, headers)` and
   `serializeKey(key, topic, headers)` (they delegate to the old methods by default).
 - Messages of encrypted types that are still plain text when the outbox is updated are signed and encrypted when they are sent,
-  see [Rollout](docs/encryption-and-signing.md#rollout).
+  see [Rollout](https://github.com/jeap-admin-ch/jeap-messaging-outbox/blob/main/docs/encryption-and-signing.md#rollout).
 - **Rollback:** Do not roll back to 18.x while encrypted message types are in use, see
-  [Rollback](docs/encryption-and-signing.md#rollback). Older instances cannot read the new failure reasons either.
-- New send failure reason `ENCRYPTION_FAILED`, see [Failure handling](docs/failure-handling.md).
+  [Rollback](https://github.com/jeap-admin-ch/jeap-messaging-outbox/blob/main/docs/encryption-and-signing.md#rollback). Older instances cannot read the new failure reasons either.
+- New send failure reason `ENCRYPTION_FAILED`, see [Failure handling](https://github.com/jeap-admin-ch/jeap-messaging-outbox/blob/main/docs/failure-handling.md).
 - New gauge `outbox_messages_oldest_waiting_age_seconds` and `encrypted` tag value on the `jeap_messaging` send metric, see
-  [Metrics](docs/metrics.md).
+  [Metrics](https://github.com/jeap-admin-ch/jeap-messaging-outbox/blob/main/docs/metrics.md).
 - The header name `jeap_encrypted_value` is reserved.
 - update jeap-spring-modulith-error-handling-starter from 1.57.0 to 1.58.0
 - update jeap-audit from 11.51.0 to 11.52.0
