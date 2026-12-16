@@ -46,7 +46,8 @@ types without encryption are signed when they are sent, as before.
 The table `deferred_message_header` is now part of the outbox schema and **required in every service that uses the
 outbox**, also if you do not send encrypted message types. The library does not ship migrations, so:
 
-1. **Create the table** with a migration of your service **before** you update. It is compatible with older versions of the
+1. **Create the table** with a migration of your service **before** you update, if it is not already present (services that
+   already used the optional header storage with `headers-enabled=true` have it). It is compatible with older versions of the
    outbox. For PostgreSQL:
 
    ```sql
